@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>拉斯维加斯斗地主 (Vegas Dou Dizhu)</title>
+    <style>
+        :root {
+            --felt-green: #0a3d24;
+            --felt-dark: #052214;
+            --gold: #d4af37;
+            --gold-light: #f9d868;
+            --gold-dark: #8a6e1c;
+            --card-width: 80px;
+            --card-height: 110px;
+            --card-radius: 6px;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: radial-gradient(circle at center, var(--felt-green), var(--felt-dark));
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            color: white;
+            user-select: none;
+        }
+
+        /* --- Header & UI --- */
+        #game-header {
+            text-align: center;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.6);
+            border-bottom: 2px solid var(--gold);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        .title {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--gold);
+            text-shadow: 1px 1px 2px black;
+            font-family: 'Times New Roman', serif;
+            letter-spacing: 2px;
+        }
+
+        #timer-display {
+            position: absolute;
+            top: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 32px;
+            font-weight: bold;
+            color: var(--gold-light);
+            text-shadow: 0 0 10px var(--gold);
+            background: rgba(0,0,0,0.5);
+            padding: 5px 20px;
+            border-radius: 20px;
+            border: 1px solid var(--gold);
+            z-index: 100;
+            display: none;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            background: linear-gradient(to bottom, var(--gold), var(--gold-dark));
+            border: 1px solid var(--gold-light);
+            color: #2c1a00;
+            padding: 5px 15px;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+            transition: all 0.2s;
+            font-size: 14px;
+        }
+
+        button:hover {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(1px);
+            box-shadow: none;
+        }
+
+        button:disabled {
+            background: #555;
+            color: #888;
+            border-color: #444;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* --- Game Board --- */
+        #game-board {
+            flex: 1;
+            position: relative;
+            display: grid;
+            grid-template-columns: 120px 1fr 120px;
+            grid-template-rows: 1fr 1fr 160px; /* Top area, Middle area, Player area */
+            gap: 10px;
+            padding: 10px;
+        }
+
+        /* --- Players --- */
+        .player-area {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: box-shadow 0.3s;
+            border-radius: 10px;
+        }
+
+        .active-turn {
+            box-shadow: 0 0 20px 5px rgba(255, 255, 255, 0.4), inset 0 0 10px rgba(255, 215, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        #left-ai {
+            grid-column: 1;
+            grid-row: 1 / span 2;
+            flex-direction: column;
+        }
+
+        #right-ai {
+            grid-column: 3;
+            grid-row: 1 / span 2;
+            flex-direction: column;
+        }
+
+        #my-player {
+            grid-column: 1 / span 3;
+            grid-row: 3;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding-bottom: 10px;
+        }
+
+        /* --- Avatars --- */
+        .avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: #333;
+            border: 2px solid var(--gold);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 10px;
+            font-size: 12px;
+            color: var(--gold);
+            text-align: center;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+            position: relative;
+            background-size: cover;
+        }
+
+        .avatar-label {
+            position: absolute;
+            bottom: -20px;
+            background: rgba(0,0,0,0.7);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 10px;
+            white-space: nowrap;
+            color: white;
+        }
+
+        .role-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: red;
+            color: white;
+            font-size: 10px;
+            padding: 2px 4px;
+            border-radius: 4px;
+            border: 1px solid white;
+            display: none; /* Hidden until role assigned */
+        }
+
+        .status-bubble {
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+            padding: 5px 10px;
+            border-radius: 10px;
+            font-size: 12px;
+            margin: 5px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-weight: bold;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* --- Cards --- */
+        .card {
+            width: var(--card-width);
+            height: var(--card-height);
+            background: white;
+            border-radius: var(--card-radius);
+            box-shadow: 1px 1px 4px rgba(0,0,0,0.4);
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 5px;
+            box-sizing: border-box;
+            font-weight: bold;
+            font-size: 18px;
+            cursor: pointer;
+            transition: transform 0.2s, top 0.2s, left 0.2s;
+            user-select: none;
+        }
+
+        .card.back {
+            background: repeating-linear-gradient(
+                45deg,
+                #606dbc,
+                #606dbc 10px,
+                #465298 10px,
+                #465298 20px
+            );
+            border: 2px solid white;
+        }
+
+        .card.back::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 60px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 4px;
+        }
+
+        .card.selected {
+            transform: translateY(-20px);
+            box-shadow: 0 0 10px var(--gold);
+            border: 2px solid var(--gold);
+        }
+
+        .card.red { color: #d40000; }
+        .card.black { color: #222; }
+
+        .card-rank { font-size: 20px; line-height: 1; text-align: left; }
+        .card-suit { font-size: 24px; line-height: 1; text-align: center; flex-grow: 1; display: flex; align-items: center; justify-content: center; }
+        .card-suit-small { font-size: 14px; }
+        
+        .card-corner { display: flex; flex-direction: column; align-items: center; position: absolute; top: 5px; left: 5px; }
+
+        /* --- Hand Containers --- */
+        #my-hand {
+            height: 140px;
+            width: 100%;
+            position: relative;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* AI Hands are just stacked visuals */
+        .ai-hand-container {
+            width: var(--card-width);
+            height: 200px;
+            position: relative;
+        }
+
+        /* --- Played Cards Area --- */
+        #desk-area {
+            grid-column: 2;
+            grid-row: 1 / span 2;
+            position: relative;
+        }
+
+        .played-cards {
+            position: absolute;
+            display: flex;
+            pointer-events: none;
+        }
+
+        /* Positioning for played sets */
+        #played-left { top: 30%; left: 0; transform: scale(0.8); transform-origin: left center; }
+        #played-right { top: 30%; right: 0; transform: scale(0.8); transform-origin: right center; flex-direction: row-reverse; }
+        #played-center { bottom: 20px; left: 50%; transform: translateX(-50%) scale(0.9); }
+
+        .played-cards .card {
+            margin-right: -25px !important; /* Increased spacing for visibility */
+        }
+        #played-right .card {
+            margin-right: 0 !important;
+            margin-left: -25px !important;
+        }
+
+        /* --- Action Buttons --- */
+        #action-bar {
+            position: absolute;
+            bottom: 160px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            z-index: 50;
+        }
+
+        .action-btn {
+            padding: 10px 30px;
+            font-size: 16px;
+            border-radius: 20px;
+            border: 2px solid var(--gold-light);
+            background: linear-gradient(to bottom, #4CAF50, #2E7D32);
+            color: white;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+        }
+
+        .action-btn.pass { background: linear-gradient(to bottom, #d32f2f, #b71c1c); }
+        .action-btn.hint { background: linear-gradient(to bottom, #1976D2, #0D47A1); }
+        .action-btn.deselect { background: linear-gradient(to bottom, #555, #333); border-color: #888; }
+
+        .card-count-badge {
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            background: #d4af37;
+            color: black;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 14px;
+            border: 2px solid white;
+            z-index: 10;
+        }
+
+        /* --- Utility Classes --- */
+        .hidden { display: none !important; }
+
+        @keyframes deal {
+            from { top: -200px; left: 50%; opacity: 0; transform: rotate(180deg); }
+            to { opacity: 1; transform: rotate(0); }
+        }
+        
+        @keyframes play {
+            from { transform: scale(1.2); opacity: 0.5; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        /* Mobile Optimization */
+        @media (max-width: 600px) {
+            :root {
+                --card-width: 60px;
+                --card-height: 85px;
+            }
+            .card-rank { font-size: 16px; }
+            .card-suit { font-size: 20px; }
+            #my-hand { height: 100px; }
+            #action-bar { bottom: 120px; }
+            .avatar { width: 40px; height: 40px; }
+            .title { font-size: 18px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <div id="game-header">
+        <div class="title">♣ Vegas Dou Dizhu ♦</div>
+        <div id="timer-display">15</div>
+        <div class="controls">
+            <button id="lang-btn">🌐 EN/中</button>
+            <button id="bgm-toggle">♫ Music: OFF</button>
+            <button id="pause-btn">Pause</button>
+            <button id="restart-btn">Restart</button>
+        </div>
+    </div>
+
+    <!-- Game Board -->
+    <div id="game-board">
+        <!-- Left AI -->
+        <div id="left-ai" class="player-area">
+            <div class="avatar">
+                AI L
+                <div class="role-badge" id="role-left"></div>
+                <div class="card-count-badge" id="count-left">17</div>
+                <div class="avatar-label">CPU Left</div>
+            </div>
+            <div class="status-bubble" id="status-left">Thinking...</div>
+            <div class="ai-hand-container" id="hand-left"></div>
+        </div>
+
+        <!-- Desk / Center -->
+        <div id="desk-area">
+            <div id="played-left" class="played-cards"></div>
+            <div id="played-right" class="played-cards"></div>
+            <div id="played-center" class="played-cards"></div>
+        </div>
+
+        <!-- Right AI -->
+        <div id="right-ai" class="player-area">
+            <div class="avatar">
+                AI R
+                <div class="role-badge" id="role-right"></div>
+                <div class="card-count-badge" id="count-right">17</div>
+                <div class="avatar-label">CPU Right</div>
+            </div>
+            <div class="status-bubble" id="status-right">Pass</div>
+            <div class="ai-hand-container" id="hand-right"></div>
+        </div>
+
+        <!-- Player -->
+        <div id="my-player" class="player-area">
+            <div id="action-bar" class="hidden">
+                <button class="action-btn pass" id="btn-pass">Pass</button>
+                <button class="action-btn hint" id="btn-refresh">Refresh Hand</button>
+                <button class="action-btn deselect" id="btn-deselect">Unselect</button>
+                <button class="action-btn" id="btn-play">Play</button>
+            </div>
+            
+            <div style="width: 100%; display: flex; justify-content: space-between; padding: 0 20px; box-sizing: border-box; margin-bottom: 5px;">
+                <div class="avatar" style="margin: 0;">
+                    YOU
+                    <div class="role-badge" id="role-me"></div>
+                    <div class="card-count-badge" id="count-me">20</div>
+                </div>
+                <div>
+                     <!-- Removed btn-deselect from here -->
+                </div>
+            </div>
+            
+            <div id="my-hand"></div>
+        </div>
+    </div>
+
+    <!-- Audio Elements (Placeholder) -->
+    <audio id="bgm" loop></audio>
+
+    <script>
+        /**
+         * VEGAS DOU DI ZHU - SINGLE FILE IMPLEMENTATION
+         */
+
+        // --- CONSTANTS & CONFIG ---
+        const SUITS = ['♠', '♥', '♣', '♦'];
+        const RANKS = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2', 'SJ', 'BJ'];
+        const VALUES = {
+            '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10,
+            'J': 11, 'Q': 12, 'K': 13, 'A': 14, '2': 15, 'SJ': 16, 'BJ': 17
+        };
+        
+        const HAND_TYPES = {
+            SINGLE: 'single',
+            PAIR: 'pair',
+            TRIPLE: 'triple',
+            TRIPLE_ONE: 'triple_one',
+            TRIPLE_TWO: 'triple_two',
+            STRAIGHT: 'straight',
+            PAIR_STRAIGHT: 'pair_straight',
+            PLANE: 'plane', 
+            PLANE_ONE: 'plane_one', 
+            PLANE_TWO: 'plane_two', 
+            QUAD_TWO: 'quad_two',
+            BOMB: 'bomb',
+            ROCKET: 'rocket',
+            INVALID: 'invalid'
+        };
+
+        const GAME_STATE = {
+            IDLE: 0,
+            DEALING: 1,
+            PLAYING: 2,
+            PAUSED: 3,
+            GAMEOVER: 4
+        };
+
+        // --- GLOBAL STATE ---
+        let deck = [];
+        let players = {
+            left: { id: 'left', hand: [], role: 'peasant', el: document.getElementById('hand-left') },
+            right: { id: 'right', hand: [], role: 'peasant', el: document.getElementById('hand-right') },
+            me: { id: 'me', hand: [], role: 'landlord', el: document.getElementById('my-hand') }
+        };
+        let turnQueue = ['me', 'right', 'left'];
+        let currentTurnIndex = 0;
+        let lastPlayedCards = null; 
+        let consecutivePasses = 0;
+        let state = GAME_STATE.IDLE;
+        let timerInterval = null;
+        let timerSeconds = 15;
+        let isMusicPlaying = false;
+        let audioCtx = null;
+        let audioOscillators = [];
+        let lang = 'en'; // 'en' or 'zh'
+        let timerStarted = false; // Point 5
+
+        const TEXTS = {
+            en: {
+                title: "♣ Vegas Dou Dizhu ♦",
+                musicOn: "♫ Music: ON",
+                musicOff: "♫ Music: OFF",
+                pause: "Pause",
+                resume: "Resume",
+                restart: "Restart",
+                pass: "Pass",
+                refresh: "Refresh Hand",
+                play: "Play",
+                unselect: "Unselect",
+                landlord: "Landlord",
+                peasant: "Peasant",
+                thinking: "Thinking...",
+                winner: "Winner",
+                gameOver: "GAME OVER!",
+                invalidHand: "Invalid Hand!",
+                cannotBeat: "Cannot beat current cards!",
+                aiLeft: "CPU Left",
+                aiRight: "CPU Right",
+                you: "YOU"
+            },
+            zh: {
+                title: "♣ 拉斯维加斯斗地主 ♦",
+                musicOn: "♫ 音乐: 开",
+                musicOff: "♫ 音乐: 关",
+                pause: "暂停",
+                resume: "继续",
+                restart: "重开",
+                pass: "不出",
+                refresh: "刷新手牌",
+                play: "出牌",
+                unselect: "取消全选",
+                landlord: "地主",
+                peasant: "农民",
+                thinking: "思考中...",
+                winner: "获胜者",
+                gameOver: "游戏结束!",
+                invalidHand: "牌型无效!",
+                cannotBeat: "打不过!",
+                aiLeft: "电脑 左",
+                aiRight: "电脑 右",
+                you: "玩家"
+            }
+        };
+        
+        // --- CARD CLASS ---
+        class Card {
+            constructor(rank, suit) {
+                this.rank = rank;
+                this.suit = suit;
+                this.value = VALUES[rank];
+                this.id = Math.random().toString(36).substr(2, 9);
+                this.selected = false;
+            }
+
+            get color() {
+                if (this.rank === 'BJ') return 'red';
+                if (this.rank === 'SJ') return 'black';
+                return (this.suit === '♥' || this.suit === '♦') ? 'red' : 'black';
+            }
+            
+            get label() {
+                if (this.rank === 'BJ') return '大王';
+                if (this.rank === 'SJ') return '小王';
+                return this.rank;
+            }
+        }
+
+        // --- GAME ENGINE (RULES) ---
+
+        function sortCards(cards) {
+            return cards.sort((a, b) => {
+                if (b.value !== a.value) return b.value - a.value;
+                return b.suit.charCodeAt(0) - a.suit.charCodeAt(0);
+            });
+        }
+
+        function analyzeHand(cards) {
+            if (!cards || cards.length === 0) return { type: HAND_TYPES.INVALID };
+            
+            cards = sortCards([...cards]);
+            const len = cards.length;
+            const counts = {};
+            cards.forEach(c => counts[c.value] = (counts[c.value] || 0) + 1);
+            const distinctValues = Object.keys(counts).map(Number).sort((a, b) => a - b);
+            
+            const countGroups = { 1: [], 2: [], 3: [], 4: [] };
+            for (let v in counts) countGroups[counts[v]].push(Number(v));
+            
+            if (len === 2 && cards[0].value === 17 && cards[1].value === 16) return { type: HAND_TYPES.ROCKET, value: 100, length: 2 };
+            if (len === 1) return { type: HAND_TYPES.SINGLE, value: cards[0].value, length: 1 };
+            if (len === 2 && countGroups[2].length === 1) return { type: HAND_TYPES.PAIR, value: countGroups[2][0], length: 2 };
+            if (len === 4 && countGroups[4].length === 1) return { type: HAND_TYPES.BOMB, value: countGroups[4][0], length: 4 };
+            if (len === 3 && countGroups[3].length === 1) return { type: HAND_TYPES.TRIPLE, value: countGroups[3][0], length: 3 };
+            if (len === 4 && countGroups[3].length === 1) return { type: HAND_TYPES.TRIPLE_ONE, value: countGroups[3][0], length: 4 };
+            if (len === 5 && countGroups[3].length === 1 && countGroups[2].length === 1) return { type: HAND_TYPES.TRIPLE_TWO, value: countGroups[3][0], length: 5 };
+            if (countGroups[4].length === 1) {
+                if (len === 6) return { type: HAND_TYPES.QUAD_TWO, value: countGroups[4][0], length: 6 };
+                if (len === 8 && countGroups[2].length === 2) return { type: HAND_TYPES.QUAD_TWO, value: countGroups[4][0], length: 8 };
+            }
+
+            const isSequential = (arr) => {
+                for (let i = 0; i < arr.length - 1; i++) {
+                    if (arr[i+1] !== arr[i] + 1) return false;
+                    if (arr[i+1] >= 15) return false;
+                }
+                return true;
+            };
+
+            if (len >= 5 && countGroups[1].length === len && isSequential(distinctValues)) return { type: HAND_TYPES.STRAIGHT, value: distinctValues[distinctValues.length - 1], length: len };
+            if (len >= 6 && len % 2 === 0 && countGroups[2].length === len / 2 && isSequential(countGroups[2])) return { type: HAND_TYPES.PAIR_STRAIGHT, value: countGroups[2][countGroups[2].length - 1], length: len };
+
+            let triples = countGroups[3].sort((a,b) => a-b);
+            let maxSeq = [];
+            let currentSeq = [];
+            for (let v of triples) {
+                if (currentSeq.length === 0) currentSeq.push(v);
+                else {
+                    if (v === currentSeq[currentSeq.length - 1] + 1 && v < 15) currentSeq.push(v);
+                    else {
+                        if (currentSeq.length > maxSeq.length) maxSeq = currentSeq;
+                        currentSeq = [v];
+                    }
+                }
+            }
+            if (currentSeq.length > maxSeq.length) maxSeq = currentSeq;
+
+            if (maxSeq.length >= 2) {
+                const planeSize = maxSeq.length;
+                const bodySize = planeSize * 3;
+                const kickersSize = len - bodySize;
+                if (kickersSize === 0) return { type: HAND_TYPES.PLANE, value: maxSeq[maxSeq.length - 1], length: len };
+                if (kickersSize === planeSize) return { type: HAND_TYPES.PLANE_ONE, value: maxSeq[maxSeq.length - 1], length: len };
+                if (kickersSize === planeSize * 2) return { type: HAND_TYPES.PLANE_TWO, value: maxSeq[maxSeq.length - 1], length: len };
+            }
+            return { type: HAND_TYPES.INVALID };
+        }
+
+        function canBeat(newHand, oldHandObj) {
+            const analysis = analyzeHand(newHand);
+            if (analysis.type === HAND_TYPES.INVALID) return false;
+            if (analysis.type === HAND_TYPES.ROCKET) return true;
+            if (oldHandObj.type === HAND_TYPES.ROCKET) return false;
+            if (analysis.type === HAND_TYPES.BOMB) {
+                if (oldHandObj.type !== HAND_TYPES.BOMB) return true;
+                return analysis.value > oldHandObj.value;
+            }
+            if (oldHandObj.type === HAND_TYPES.BOMB) return false;
+            if (analysis.type !== oldHandObj.type) return false;
+            if (analysis.length !== oldHandObj.length) return false;
+            return analysis.value > oldHandObj.value;
+        }
+
+        // --- AI LOGIC ---
+
+        function getPossibleMoves(handCards, targetAnalysis) {
+            let moves = [];
+            handCards = sortCards([...handCards]);
+            
+            const find = (val, count) => {
+                let res = [];
+                for(let c of handCards) {
+                    if (c.value === val && res.length < count) res.push(c);
+                }
+                return res.length === count ? res : null;
+            };
+
+            const counts = {};
+            handCards.forEach(c => counts[c.value] = (counts[c.value] || 0) + 1);
+            const values = Object.keys(counts).map(Number).sort((a,b)=>a-b);
+
+            // Rocket
+            if (counts[16] && counts[17]) moves.push(find(16,1).concat(find(17,1)));
+            // Bombs
+            for (let v of values) if (counts[v] === 4) moves.push(find(v, 4));
+
+            if (targetAnalysis) {
+                const tType = targetAnalysis.type;
+                const tVal = targetAnalysis.value;
+                const tLen = targetAnalysis.length;
+
+                if (tType === HAND_TYPES.SINGLE) {
+                    for(let v of values) if (v > tVal && counts[v] >= 1) moves.push(find(v,1));
+                }
+                else if (tType === HAND_TYPES.PAIR) {
+                    for(let v of values) if (v > tVal && counts[v] >= 2) moves.push(find(v,2));
+                }
+                else if (tType === HAND_TYPES.TRIPLE || tType === HAND_TYPES.TRIPLE_ONE || tType === HAND_TYPES.TRIPLE_TWO) {
+                    for(let v of values) {
+                        if (v > tVal && counts[v] >= 3) {
+                            let core = find(v, 3);
+                            if (tType === HAND_TYPES.TRIPLE) moves.push(core);
+                            else if (tType === HAND_TYPES.TRIPLE_ONE) {
+                                for(let k of values) if (k !== v) { moves.push(core.concat(find(k,1))); break; }
+                            } else if (tType === HAND_TYPES.TRIPLE_TWO) {
+                                for(let k of values) if (k !== v && counts[k] >= 2) { moves.push(core.concat(find(k,2))); break; }
+                            }
+                        }
+                    }
+                }
+                else if (tType === HAND_TYPES.STRAIGHT) {
+                    for (let i = 0; i < values.length; i++) {
+                        let v = values[i];
+                        if (v <= tVal - tLen + 1) continue;
+                        if (v >= 15) break;
+                        let straight = [];
+                        let valid = true;
+                        for(let k = 0; k < tLen; k++) {
+                            let currentVal = v + k;
+                            if (currentVal >= 15 || !counts[currentVal]) { valid = false; break; }
+                            straight.push(find(currentVal, 1)[0]);
+                        }
+                        if (valid && straight[straight.length-1].value > tVal) moves.push(straight);
+                    }
+                }
+            } else {
+                // Priority: Plane > Straight > Triple+... > Pair > Single
+                
+                // 1. Plane
+                // ... (Simplified check: let's stick to triple sequences)
+                
+                // 2. Straight (Longest first)
+                let streak = [];
+                for(let v of values) {
+                    if (v < 15) {
+                        if (streak.length === 0 || v === streak[streak.length-1] + 1) streak.push(v);
+                        else {
+                             if (streak.length >= 5) {
+                                 let cards = [];
+                                 streak.forEach(sv => cards.push(find(sv,1)[0]));
+                                 moves.push(cards);
+                             }
+                             streak = [v];
+                        }
+                    }
+                }
+                if (streak.length >= 5) {
+                     let cards = [];
+                     streak.forEach(sv => cards.push(find(sv,1)[0]));
+                     moves.push(cards);
+                }
+                
+                // 3. Triple+1/2
+                for(let v of values) {
+                    if (counts[v] === 3) {
+                         let core = find(v, 3);
+                         // Prefer +1
+                         for(let k of values) if(k!==v && counts[k]===1) { moves.push(core.concat(find(k,1))); break; }
+                         // If no single, try pair
+                         // ...
+                         break;
+                    }
+                }
+                
+                // 4. Pair
+                for(let v of values) if (counts[v] >= 2) { moves.push(find(v,2)); break; }
+                
+                // 5. Single (Smallest)
+                moves.push(find(values[0], 1));
+                
+                // Sort Free Turn Moves by "Quality"
+                // Longest straight > Triple > Pair > Single
+                moves.sort((a,b) => {
+                     const anaA = analyzeHand(a);
+                     const anaB = analyzeHand(b);
+                     // Rocket/Bomb always last unless necessary? No, save them.
+                     // Prefer playing many cards
+                     if (anaA.length !== anaB.length) return anaB.length - anaA.length;
+                     return anaA.value - anaB.value;
+                });
+            }
+            return moves;
+        }
+
+        function aiPlay() {
+            const player = players[turnQueue[currentTurnIndex]];
+            const isFreeTurn = (!lastPlayedCards || lastPlayedCards.playerId === player.id);
+            const target = isFreeTurn ? null : lastPlayedCards;
+            let possibleMoves = getPossibleMoves(player.hand, target);
+            
+            let validMoves = [];
+            for (let m of possibleMoves) {
+                if (isFreeTurn || canBeat(m, target)) validMoves.push(m);
+            }
+
+            if (validMoves.length > 0) {
+                // Heuristic Sorting
+                validMoves.sort((a, b) => {
+                    let anaA = analyzeHand(a);
+                    let anaB = analyzeHand(b);
+                    
+                    // 1. Avoid breaking Bombs/Rockets if possible (unless it is a bomb move)
+                    // (Simplified: already handled by getPossibleMoves structure somewhat, but let's be strict)
+                    
+                    // 2. If Free Turn: Prefer longer chains (handled above)
+                    
+                    // 3. If Target:
+                    if (target) {
+                        // If teammate played (Me is Landlord, AIs are Peasants)
+                        // If I am AI, my teammate is the other AI.
+                        // If previous player was AI...
+                        // But turnQueue is Me->Right->Left.
+                        // Right's prev is Me (Enemy). Left's prev is Right (Friend).
+                        // Me's prev is Left (Enemy).
+                        
+                        if (player.id === 'left' && lastPlayedCards.playerId === 'right') {
+                            // Friend played. Only beat if friend's card is small (< 10) or I have perfect hand.
+                            if (lastPlayedCards.value > 10) return 1; // De-prioritize beating friend high cards
+                        }
+                    }
+                    
+                    // Standard: Smallest beat
+                    if (anaA.type === HAND_TYPES.BOMB && anaB.type !== HAND_TYPES.BOMB) return 1;
+                    if (anaA.type !== HAND_TYPES.BOMB && anaB.type === HAND_TYPES.BOMB) return -1;
+                    return anaA.value - anaB.value;
+                });
+                
+                // Check pass condition for teammate
+                if (target && player.id === 'left' && lastPlayedCards.playerId === 'right' && lastPlayedCards.value > 10) {
+                     // Pass unless I have to
+                     // But we must check if validMoves[0] is actually a "good" move? 
+                     // Simple AI: just pass.
+                     passTurn();
+                     return;
+                }
+
+                executeMove(player, validMoves[0]);
+            } else {
+                passTurn();
+            }
+        }
+
+        // --- GAME CONTROLLER ---
+
+        function initGame() {
+            deck = [];
+            for (let r of RANKS) {
+                if (r === 'BJ' || r === 'SJ') deck.push(new Card(r, ''));
+                else for (let s of SUITS) deck.push(new Card(r, s));
+            }
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+
+            players.me.hand = sortCards(deck.slice(0, 17));
+            players.right.hand = sortCards(deck.slice(17, 34));
+            players.left.hand = sortCards(deck.slice(34, 51));
+            const landlordCards = deck.slice(51, 54);
+            players.me.hand = sortCards(players.me.hand.concat(landlordCards));
+            players.me.role = 'landlord';
+            players.right.role = 'peasant';
+            players.left.role = 'peasant';
+
+            renderHands();
+            updateRoles();
+            
+            currentTurnIndex = 0;
+            lastPlayedCards = null;
+            consecutivePasses = 0;
+            state = GAME_STATE.PLAYING;
+            document.querySelectorAll('.played-cards').forEach(el => el.innerHTML = '');
+            document.getElementById('action-bar').classList.remove('hidden');
+            startTurn();
+        }
+
+        function renderHands() {
+            // Render My Hand
+            const myContainer = document.getElementById('my-hand');
+            myContainer.innerHTML = '';
+            
+            // Dynamic Spacing Calculation for Mobile
+            const screenWidth = window.innerWidth;
+            const cardWidth = 80; // from CSS
+            const totalCards = players.me.hand.length;
+            const containerPadding = 20;
+            const maxContainerWidth = screenWidth - containerPadding;
+            
+            // Default spacing 35px. If total width > max, reduce spacing.
+            // Width = (n-1)*spacing + cardWidth
+            // (n-1)*spacing = Width - cardWidth
+            // spacing = (Width - cardWidth) / (n-1)
+            
+            let spacing = 35;
+            if (totalCards > 1) {
+                const requiredWidth = (totalCards - 1) * spacing + cardWidth;
+                if (requiredWidth > maxContainerWidth) {
+                    spacing = (maxContainerWidth - cardWidth) / (totalCards - 1);
+                }
+            }
+            
+            players.me.hand.forEach((card, index) => {
+                const cardEl = createCardElement(card);
+                cardEl.style.left = `${index * spacing}px`;
+                // Add index to dataset for swipe
+                cardEl.dataset.index = index;
+                // Click is handled by swipe logic mostly, but keep click for desktop simple interaction if no drag
+                // Actually swipe logic handles click too (mouseup without move)
+                // But let's keep onclick for simplicity and ensure swipe doesn't conflict
+                // cardEl.onclick = () => toggleSelect(index); // Removed, handled by swipe listeners
+                
+                if (card.selected) cardEl.classList.add('selected');
+                myContainer.appendChild(cardEl);
+            });
+            myContainer.style.width = `${(players.me.hand.length - 1) * spacing + cardWidth}px`;
+            
+            renderAIHand('left');
+            renderAIHand('right');
+            
+            // Update counts
+            document.getElementById('count-left').innerText = players.left.hand.length;
+            document.getElementById('count-right').innerText = players.right.hand.length;
+            document.getElementById('count-me').innerText = players.me.hand.length;
+        }
+
+        function renderAIHand(side) {
+            const container = document.getElementById(`hand-${side}`);
+            container.innerHTML = '';
+            const count = players[side].hand.length;
+            for(let i=0; i<count; i++) {
+                const cardEl = document.createElement('div');
+                cardEl.className = 'card back';
+                cardEl.style.position = 'absolute';
+                cardEl.style.top = `${i * 10}px`;
+                container.appendChild(cardEl);
+            }
+        }
+
+        function createCardElement(card) {
+            const el = document.createElement('div');
+            el.className = `card ${card.color}`;
+            const rankDiv = document.createElement('div');
+            rankDiv.className = 'card-corner';
+            rankDiv.innerHTML = `<span class="card-rank">${card.label}</span><span class="card-suit-small">${card.suit}</span>`;
+            const suitDiv = document.createElement('div');
+            suitDiv.className = 'card-suit';
+            suitDiv.innerText = card.rank === 'BJ' || card.rank === 'SJ' ? 'JOKER' : card.suit;
+            el.appendChild(rankDiv);
+            el.appendChild(suitDiv);
+            return el;
+        }
+
+        function updateRoles() {
+            ['me', 'left', 'right'].forEach(p => {
+                const badge = document.getElementById(`role-${p}`);
+                badge.innerText = players[p].role === 'landlord' ? 'Landlord' : 'Peasant';
+                badge.style.display = 'block';
+                badge.style.background = players[p].role === 'landlord' ? '#ff9800' : '#4caf50';
+            });
+        }
+
+        function toggleSelect(index) {
+            if (state !== GAME_STATE.PLAYING || turnQueue[currentTurnIndex] !== 'me') return;
+            players.me.hand[index].selected = !players.me.hand[index].selected;
+            renderHands();
+        }
+
+        function startTurn() {
+            clearInterval(timerInterval);
+            const playerId = turnQueue[currentTurnIndex];
+            document.querySelectorAll('.player-area').forEach(el => el.classList.remove('active-turn'));
+            players[playerId].el.closest('.player-area').classList.add('active-turn');
+            document.querySelectorAll('.status-bubble').forEach(el => el.style.opacity = '0');
+
+            timerSeconds = 15;
+            const timerDisplay = document.getElementById('timer-display');
+            timerDisplay.innerText = timerSeconds;
+            // Timer starts ONLY when player interacts if it is player turn
+            // But for AI, it starts immediately
+            
+            clearInterval(timerInterval);
+            
+            if (playerId === 'me') {
+                document.getElementById('action-bar').classList.remove('hidden');
+                const isFreeTurn = (!lastPlayedCards || lastPlayedCards.playerId === 'me');
+                document.getElementById('btn-pass').disabled = isFreeTurn;
+                
+                // Reset timer logic for player
+                timerStarted = false;
+                timerDisplay.style.display = 'block'; 
+                // But do not decrement yet
+                timerDisplay.innerText = "Ready"; // Or 15 but paused
+                
+            } else {
+                document.getElementById('action-bar').classList.add('hidden');
+                timerDisplay.style.display = 'block';
+                // AI Timer runs immediately
+                runTimer();
+                const delay = Math.floor(Math.random() * 1500) + 1500;
+                setTimeout(aiPlay, delay);
+            }
+        }
+        
+        function runTimer() {
+            clearInterval(timerInterval);
+            const timerDisplay = document.getElementById('timer-display');
+            timerDisplay.innerText = timerSeconds;
+            
+            timerInterval = setInterval(() => {
+                timerSeconds--;
+                timerDisplay.innerText = timerSeconds;
+                if (timerSeconds <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeout();
+                }
+            }, 1000);
+        }
+
+        function handleInteraction() {
+            if (turnQueue[currentTurnIndex] === 'me' && !timerStarted) {
+                timerStarted = true;
+                runTimer();
+            }
+        }
+
+        function handleTimeout() {
+            const playerId = turnQueue[currentTurnIndex];
+            if (playerId === 'me') {
+                const isFreeTurn = (!lastPlayedCards || lastPlayedCards.playerId === 'me');
+                if (isFreeTurn) {
+                    const smallest = players.me.hand[players.me.hand.length-1];
+                    executeMove(players.me, [smallest]);
+                } else {
+                    passTurn();
+                }
+            } else {
+                passTurn();
+            }
+        }
+
+        function executeMove(player, cards) {
+            clearInterval(timerInterval);
+            const playedIds = cards.map(c => c.id);
+            player.hand = player.hand.filter(c => !playedIds.includes(c.id));
+            const analysis = analyzeHand(cards);
+            lastPlayedCards = { cards: cards, type: analysis.type, value: analysis.value, length: analysis.length, playerId: player.id };
+            consecutivePasses = 0;
+            showPlayedCards(player.id, cards);
+            renderHands();
+            if (player.hand.length === 0) {
+                gameOver(player.id);
+                return;
+            }
+            nextTurn();
+        }
+
+        function passTurn() {
+            clearInterval(timerInterval);
+            const playerId = turnQueue[currentTurnIndex];
+            if(playerId !== 'me') {
+                const bubble = document.getElementById(`status-${playerId}`);
+                bubble.innerText = "Pass";
+                bubble.style.opacity = '1';
+            }
+            consecutivePasses++;
+            nextTurn();
+        }
+
+        function nextTurn() {
+            currentTurnIndex = (currentTurnIndex + 1) % 3;
+            if (consecutivePasses >= 2) {
+                lastPlayedCards = null;
+                document.querySelectorAll('.played-cards').forEach(el => el.innerHTML = '');
+                consecutivePasses = 0;
+            }
+            startTurn();
+        }
+
+        function showPlayedCards(playerId, cards) {
+            const area = document.getElementById(playerId === 'me' ? 'played-center' : `played-${playerId}`);
+            area.innerHTML = ''; // Clear only this player's previous play (if any in visual buffer)
+            // But logic says we clear everything on new round.
+            // For now, if I play, I overwrite my own played spot.
+            cards.forEach(card => {
+                const el = createCardElement(card);
+                el.style.position = 'relative';
+                el.style.marginRight = '-40px';
+                el.style.animation = 'play 0.3s ease-out';
+                area.appendChild(el);
+            });
+        }
+
+        function gameOver(winnerId) {
+            state = GAME_STATE.GAMEOVER;
+            document.getElementById('action-bar').classList.add('hidden');
+            const winnerName = winnerId === 'me' ? TEXTS[lang].you : (winnerId === 'left' ? TEXTS[lang].aiLeft : TEXTS[lang].aiRight);
+            alert(`${TEXTS[lang].gameOver} ${TEXTS[lang].winner}: ${winnerName}`);
+        }
+        
+        // --- AUDIO ENGINE ---
+        function initAudio() {
+            if (audioCtx) return;
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                createAmbience();
+            } catch(e) { console.log("Audio not supported"); }
+        }
+
+        function createAmbience() {
+            // Pink Noise for "Room Tone"
+            const bufferSize = 2 * audioCtx.sampleRate;
+            const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const output = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                const white = Math.random() * 2 - 1;
+                output[i] = (lastOut + (0.02 * white)) / 1.02;
+                lastOut = output[i];
+                output[i] *= 3.5; 
+            }
+            let lastOut = 0;
+            
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = noiseBuffer;
+            noise.loop = true;
+            
+            const gain = audioCtx.createGain();
+            gain.gain.value = 0.05; // Low volume
+            
+            noise.connect(gain);
+            gain.connect(audioCtx.destination);
+            noise.start(0);
+            audioOscillators.push(noise);
+
+            // Random "Slot Machine" Dings
+            setInterval(() => {
+                if(!isMusicPlaying) return;
+                if(Math.random() > 0.3) return; // Occasional
+                
+                const osc = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800 + Math.random()*400, audioCtx.currentTime);
+                g.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                
+                osc.connect(g);
+                g.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.5);
+            }, 2000);
+        }
+
+        // --- INTERACTION ---
+        let isDragging = false;
+        let startSelectionIndex = -1;
+        let currentSelectionIndex = -1;
+
+        const handContainer = document.getElementById('my-hand');
+        
+        function getCardIndexFromEvent(e) {
+             const target = e.target.closest('.card');
+             if (target && target.parentElement === handContainer) {
+                 return parseInt(target.dataset.index);
+             }
+             return -1;
+        }
+
+        handContainer.addEventListener('mousedown', (e) => {
+            handleInteraction(); // Start Timer
+            const idx = getCardIndexFromEvent(e);
+            if (idx !== -1) {
+                isDragging = true;
+                startSelectionIndex = idx;
+                currentSelectionIndex = idx;
+                // Toggle current immediately? Standard drag select usually toggles on up or highlights range.
+                // Let's implement "Highlight Range" then toggle on Up.
+                // Or "Toggle Range".
+                // Simple version: Toggle the card clicked. Then if drag, toggle others entering.
+                toggleSelect(idx); 
+            }
+        });
+
+        handContainer.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const idx = getCardIndexFromEvent(e);
+            if (idx !== -1 && idx !== currentSelectionIndex) {
+                // Entered new card
+                // Logic: If we are dragging, we toggle everything in path?
+                // Better: Select range from start to current.
+                // But we already toggled start.
+                // Let's just toggle the new one entered.
+                toggleSelect(idx);
+                currentSelectionIndex = idx;
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+            startSelectionIndex = -1;
+        });
+        
+        // Touch support
+        handContainer.addEventListener('touchstart', (e) => {
+             handleInteraction();
+             const idx = getCardIndexFromEvent(e.touches[0]);
+             if (idx !== -1) {
+                 isDragging = true;
+                 startSelectionIndex = idx;
+                 currentSelectionIndex = idx;
+                 toggleSelect(idx);
+                 e.preventDefault(); // Prevent scroll
+             }
+        }, {passive: false});
+
+        handContainer.addEventListener('touchmove', (e) => {
+            if (!isDragging) return;
+            const touch = e.touches[0];
+            const target = document.elementFromPoint(touch.clientX, touch.clientY);
+            if (target) {
+                const card = target.closest('.card');
+                if (card && card.parentElement === handContainer) {
+                    const idx = parseInt(card.dataset.index);
+                    if (idx !== -1 && idx !== currentSelectionIndex) {
+                        toggleSelect(idx);
+                        currentSelectionIndex = idx;
+                    }
+                }
+            }
+            e.preventDefault();
+        }, {passive: false});
+
+        document.addEventListener('touchend', () => {
+            isDragging = false;
+        });
+
+
+        document.getElementById('btn-play').onclick = () => {
+            handleInteraction();
+            const selected = players.me.hand.filter(c => c.selected);
+            if (selected.length === 0) return;
+            const analysis = analyzeHand(selected);
+            if (analysis.type === HAND_TYPES.INVALID) {
+                alert(TEXTS[lang].invalidHand);
+                return;
+            }
+            const isFreeTurn = (!lastPlayedCards || lastPlayedCards.playerId === 'me');
+            if (!isFreeTurn) {
+                if (!canBeat(selected, lastPlayedCards)) {
+                    alert(TEXTS[lang].cannotBeat);
+                    return;
+                }
+            }
+            executeMove(players.me, selected);
+        };
+
+        document.getElementById('btn-pass').onclick = passTurn;
+        document.getElementById('btn-deselect').onclick = () => {
+            players.me.hand.forEach(c => c.selected = false);
+            renderHands();
+        };
+        document.getElementById('btn-refresh').onclick = initGame;
+        document.getElementById('restart-btn').onclick = initGame;
+        document.getElementById('pause-btn').onclick = () => {
+            if (state === GAME_STATE.PAUSED) {
+                state = GAME_STATE.PLAYING;
+                startTurn();
+                document.getElementById('pause-btn').innerText = TEXTS[lang].pause;
+            } else {
+                state = GAME_STATE.PAUSED;
+                clearInterval(timerInterval);
+                document.getElementById('pause-btn').innerText = TEXTS[lang].resume;
+            }
+        };
+        document.getElementById('bgm-toggle').onclick = () => {
+             isMusicPlaying = !isMusicPlaying;
+             document.getElementById('bgm-toggle').innerText = isMusicPlaying ? TEXTS[lang].musicOn : TEXTS[lang].musicOff;
+             if (isMusicPlaying) {
+                 if (!audioCtx) initAudio();
+                 if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+             } else {
+                 if (audioCtx) audioCtx.suspend();
+             }
+        };
+        
+        function updateTexts() {
+            const t = TEXTS[lang];
+            document.querySelector('.title').innerText = t.title;
+            document.getElementById('bgm-toggle').innerText = isMusicPlaying ? t.musicOn : t.musicOff;
+            document.getElementById('pause-btn').innerText = state === GAME_STATE.PAUSED ? t.resume : t.pause;
+            document.getElementById('restart-btn').innerText = t.restart;
+            document.getElementById('btn-pass').innerText = t.pass;
+            document.getElementById('btn-refresh').innerText = t.refresh;
+            document.getElementById('btn-play').innerText = t.play;
+            document.getElementById('btn-deselect').innerText = t.unselect;
+            document.querySelector('#left-ai .avatar-label').innerText = t.aiLeft;
+            document.querySelector('#right-ai .avatar-label').innerText = t.aiRight;
+            // Roles
+            ['me', 'left', 'right'].forEach(p => {
+                const role = players[p].role;
+                document.getElementById(`role-${p}`).innerText = role === 'landlord' ? t.landlord : t.peasant;
+            });
+        }
+
+        document.getElementById('lang-btn').onclick = () => {
+            lang = lang === 'en' ? 'zh' : 'en';
+            updateTexts();
+        };
+
+        initGame();
+    </script>
+</body>
+</html>
